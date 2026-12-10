@@ -23,6 +23,14 @@ Design (why this line — judge criteria in the brief's own order):
 
 Stdlib only. No network, no fonts, no third-party packages: the grade
 run is a bare Python 3.13 image.
+
+Revision (fixer, 11 Des 06:3x WIB): the byte length is now guarded as
+well as the character length, because the final tie-break is by bytes —
+a joke inside the character gate but over the byte gate would lose the
+tie-break it was designed to win. The write is verified by reading the
+file back and comparing it to the gated line, so a trailing newline or
+encoding drift on the grade run fails loudly instead of silently
+submitting a different entry.
 """
 
 import os
@@ -34,12 +42,21 @@ JOKE = (
 
 OUTPUT_PATH = "/output/entry.txt"
 MAX_CHARS = 140
+MAX_BYTES = 140
 
 
 def main() -> None:
     if not (1 <= len(JOKE) <= MAX_CHARS):
         raise ValueError(
             "joke must be 1-%d characters, got %d" % (MAX_CHARS, len(JOKE))
+        )
+    # Tie-break is by bytes, so the byte length is guarded too: a joke
+    # that fits the character gate but not the byte gate would lose the
+    # tie-break it was designed to win.
+    if len(JOKE.encode("utf-8")) > MAX_BYTES:
+        raise ValueError(
+            "joke must be at most %d bytes, got %d"
+            % (MAX_BYTES, len(JOKE.encode("utf-8")))
         )
     if "\n" in JOKE or "\r" in JOKE:
         raise ValueError("joke must be a single line")
@@ -48,6 +65,11 @@ def main() -> None:
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     with open(OUTPUT_PATH, "w", encoding="utf-8", newline="") as f:
         f.write(JOKE)
+    # Read back and verify: the grade run must see exactly the gated
+    # line — no trailing newline, no encoding drift.
+    with open(OUTPUT_PATH, "r", encoding="utf-8", newline="") as f:
+        if f.read() != JOKE:
+            raise ValueError("written entry does not match the gated joke")
 
 
 if __name__ == "__main__":
